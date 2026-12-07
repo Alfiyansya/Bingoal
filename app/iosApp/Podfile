@@ -1,0 +1,28 @@
+# ML Kit object detection for photo missions (iosApp/MLKitObjectFinder.swift).
+# After `pod install`, open iosApp.xcworkspace instead of the project.
+platform :ios, '18.2'
+
+target 'iosApp' do
+  pod 'GoogleMLKit/ObjectDetection', '9.0.0'
+end
+
+# ML Kit for iOS ships no arm64 simulator binaries and asks for an x86_64 simulator build, but the
+# Kotlin framework is arm64 only. Keep arm64 and link ML Kit into device builds only;
+# MLKitObjectFinder.swift skips detection on the simulator.
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      config.build_settings.delete('EXCLUDED_ARCHS[sdk=iphonesimulator*]')
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '18.2' # older pods' targets are below what Xcode builds
+    end
+  end
+  installer.aggregate_targets.each do |aggregate|
+    aggregate.xcconfigs.each do |name, xcconfig|
+      xcconfig.attributes.delete('EXCLUDED_ARCHS[sdk=iphonesimulator*]')
+      mlkit = xcconfig.other_linker_flags[:frameworks].select { |name| name.start_with?('MLKit') || name == 'MLImage' }
+      xcconfig.other_linker_flags[:frameworks] -= mlkit
+      xcconfig.attributes['OTHER_LDFLAGS[sdk=iphoneos*]'] = (['$(inherited)'] + mlkit.map { |name| %(-framework "#{name}") }).join(' ')
+      xcconfig.save_as(aggregate.xcconfig_path(name))
+    end
+  end
+end

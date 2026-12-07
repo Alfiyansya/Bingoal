@@ -1,0 +1,39 @@
+*.iml
+.kotlin
+.gradle
+**/build/
+xcuserdata
+!src/**/build/
+local.properties
+.idea
+.DS_Store
+captures
+.externalNativeBuild
+.cxx
+*.xcodeproj/*
+!*.xcodeproj/project.pbxproj
+!*.xcodeproj/xcshareddata/
+!*.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+**/xcshareddata/WorkspaceSettings.xcsettings
+node_modules/
+
+# Phone photos for PhotoCalibration (may show people at the venue)
+/calibration/
+
+# Built by ./gradlew :core:syncEdgeCore
+/supabase/functions/bingoal/core/
+/supabase/.temp/
+
+# CocoaPods (run `pod install` in app/iosApp)
+/app/iosApp/Pods/
+/demo/*
+/docs/*
+# Secrets: never commit
+.env
+.env.*
+*.jks
+*.keystore
+app/androidApp/dev/
+app/androidApp/staging/
+app/androidApp/prod/

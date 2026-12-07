@@ -1,0 +1,11 @@
+TEAM_ID=
+
+PRODUCT_NAME=Bingoal
+PRODUCT_BUNDLE_IDENTIFIER=id.alfiansyah.bingoal.Bingoal$(TEAM_ID)
+
+CURRENT_PROJECT_VERSION=1
+MARKETING_VERSION=1.0.0
+
+// The app's Env (AppModel.kt), read from Info.plist by MainViewController.kt: dev allows demo rooms and every role on one phone.
+BINGOAL_ENV=prod
+BINGOAL_ENV[config=Debug]=dev
