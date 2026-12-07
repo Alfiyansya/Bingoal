@@ -29,6 +29,7 @@ class AppModel(private val storage: SavedStore, val env: Env, private val api: B
         private set
 
     init {
+        serverClockOffset = saved.clockOffset
         // Profiles from before meet missions have no secret to sign their QR with yet.
         if (saved.me?.secret == "") update { it.copy(me = it.me?.copy(secret = newSecret())) }
     }
@@ -38,7 +39,7 @@ class AppModel(private val storage: SavedStore, val env: Env, private val api: B
         private set
 
     private fun update(change: (Saved) -> Saved) {
-        saved = change(saved)
+        saved = change(saved).copy(clockOffset = serverClockOffset)
         storage.save(saved)
     }
 
@@ -154,7 +155,14 @@ class AppModel(private val storage: SavedStore, val env: Env, private val api: B
     }
 }
 
-fun nowSeconds(): Long = Clock.System.now().epochSeconds
+/**
+ * Seconds to add to this phone's clock to get the server's, from the last answer's Date header (see
+ * Api). QRs are stamped and checked in server time, so a phone set minutes off doesn't expire every
+ * booth QR; [AppModel] keeps it in [Saved.clockOffset] for a booth phone that restarts offline.
+ */
+var serverClockOffset = 0L
+
+fun nowSeconds(): Long = Clock.System.now().epochSeconds + serverClockOffset
 
 /** Uuid.random() draws from the platform's secure random generator. */
 private fun newSecret(): String = Uuid.random().toHexString()

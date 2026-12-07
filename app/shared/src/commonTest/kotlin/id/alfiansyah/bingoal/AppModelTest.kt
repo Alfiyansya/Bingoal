@@ -8,6 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 
 class AppModelTest {
     private val backend = FakeBackend()
@@ -67,6 +68,28 @@ class AppModelTest {
     }
 
     @Test
+    fun aPhoneClockMinutesFastStillTakesAFreshBoothQr() = blocking {
+        backend.serverAhead = -180 // this phone runs 3 minutes fast; the booth's clock is right
+        model.setProfile("Ana", DEFAULT_AVATAR)
+        model.join("DEVFEST")
+        val qr = issueBoothToken("DEVFEST", "kopi", "s3cret", Clock.System.now().epochSeconds - 180).encode()
+
+        assertNull(model.complete("visit-kopi", Proof.Booth(qr)))
+    }
+
+    @Test
+    fun aBoothRestartedOfflineKeepsServerTime() = blocking {
+        backend.serverAhead = 120
+        model.enterBooth("35KR8V")
+        backend.reachable = false
+        serverClockOffset = 0 // a new process starts on the phone's own clock
+        val restarted = AppModel(store, Env.DEV, backend)
+
+        val issuedAt = checkNotNull(BoothToken.parse(restarted.nextQr())).issuedAt
+        assertTrue(issuedAt - Clock.System.now().epochSeconds in 119..121)
+    }
+
+    @Test
     fun endingTheMasterRoleOfflineKeepsTheMasterKey() = blocking {
         model.createRoom(NewRoom("DevFest", roomOf("DEVFEST").missions))
         model.startHostedRoom()
@@ -87,18 +110,27 @@ private fun roomOf(code: String) = RoomBundle(
     code,
     "DevFest",
     lineBonus = 50,
-    missions = (1..8).map { Mission("m$it", "Target $it", kind = MissionKind.Photo(MATCH.descriptor)) },
+    missions = (1..8).map { Mission("m$it", "Target $it", kind = MissionKind.Photo(MATCH.descriptor)) } +
+        Mission("visit-kopi", "Visit Kopi", kind = MissionKind.Booth("kopi", "Kopi Nusantara")),
     closed = false,
 )
 
-/** A server that answers at once: it fails while not [reachable], and gives every result [verdict]. */
+/**
+ * A server that answers at once: it fails while not [reachable], and gives every result [verdict].
+ * Its clock is [serverAhead] seconds ahead of this phone's, which each answer reports as Api does.
+ */
 private class FakeBackend : Backend {
     var reachable = true
     var verdict: Rejection? = null
     var duringSubmit: suspend () -> Unit = {}
+    var serverAhead = 0L
     val leaderboard = Leaderboard(emptyList(), emptyMap(), closed = false)
 
-    private fun <T> answer(value: () -> T): T = if (reachable) value() else error("offline")
+    private fun <T> answer(value: () -> T): T {
+        if (!reachable) error("offline")
+        serverClockOffset = serverAhead
+        return value()
+    }
 
     override suspend fun room(code: String): RoomBundle = answer { roomOf(code) }
 

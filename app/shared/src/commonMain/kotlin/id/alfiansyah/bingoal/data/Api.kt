@@ -11,6 +11,7 @@ import id.alfiansyah.bingoal.ResultBatch
 import id.alfiansyah.bingoal.RoomBundle
 import id.alfiansyah.bingoal.Verdict
 import id.alfiansyah.bingoal.protocolJson
+import id.alfiansyah.bingoal.serverClockOffset
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.call.body
@@ -25,9 +26,12 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.contentType
+import io.ktor.http.fromHttpToGmtDate
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
+import kotlin.time.Clock
 
 /** The server refused the request and said why. Being offline surfaces as other exceptions. */
 class ApiException(val status: Int, message: String) : Exception(message)
@@ -61,8 +65,10 @@ class Api(private val http: HttpClient) : Backend {
         http.post("rooms/$code/close") { header(MASTER_KEY_HEADER, masterKey) }.ok()
     }
 
-    private suspend fun HttpResponse.ok(): HttpResponse =
-        if (status.isSuccess()) this else throw ApiException(status.value, bodyAsText().ifBlank { status.description })
+    private suspend fun HttpResponse.ok(): HttpResponse {
+        headers[HttpHeaders.Date]?.let(::offsetTo)?.let { serverClockOffset = it }
+        return if (status.isSuccess()) this else throw ApiException(status.value, bodyAsText().ifBlank { status.description })
+    }
 }
 
 fun httpClient(apiUrl: String, engine: HttpClientEngine? = null): HttpClient {
@@ -76,3 +82,7 @@ fun httpClient(apiUrl: String, engine: HttpClientEngine? = null): HttpClient {
     }
     return if (engine == null) HttpClient(config) else HttpClient(engine, config)
 }
+
+/** Seconds to add to this phone's clock, read at [now], to match [date], an HTTP Date header; null if it doesn't parse. */
+internal fun offsetTo(date: String, now: Long = Clock.System.now().epochSeconds): Long? =
+    runCatching { date.fromHttpToGmtDate().timestamp / 1000 - now }.getOrNull()

@@ -11,6 +11,8 @@ data class Saved(
     val booth: BoothKey? = null,
     val qrsShown: Int = 0,
     val appearance: Appearance = Appearance.SYSTEM,
+    /** The last known [serverClockOffset]. */
+    val clockOffset: Long = 0,
 )
 
 /** What this phone does in a room: play it, run it as Room Master, or keep one of its booths. */
