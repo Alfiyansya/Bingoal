@@ -10,7 +10,7 @@ The app follows the phone's light or dark setting; Auto, Light and Dark can be p
 
 Please judge the **prodRelease** build. It is the real app, the one event organizers and players use: it talks to the production backend, one phone takes one role at a time, and its icon has no ribbon.
 
-- On Android, install the prodRelease APK for your device's ABI: `arm64-v8a` for almost every phone and for emulators on Apple Silicon, `armeabi-v7a` for older 32-bit phones. To build it yourself, run `./gradlew :app:androidApp:installProdRelease`, which installs the right one; without a release key it is signed with your debug key.
+- On Android, download the prodRelease APK from the [latest release](https://github.com/Alfiyansya/Bingoal/releases/latest) and install the one for your device's ABI: `arm64-v8a` for almost every phone and for emulators on Apple Silicon, `armeabi-v7a` for older 32-bit phones. To build it yourself, run `./gradlew :app:androidApp:installProdRelease`, which installs the right one; without a release key it is signed with your debug key.
 - On iOS, use the Release configuration, which is the prod environment.
 - To play on an emulator or simulator, join the demo room described under [Try it](#try-it). It lives on the production backend and accepts gallery photos.
 
@@ -99,7 +99,7 @@ The code follows Clean Architecture: source dependencies point inward only, and 
 | Adapters | `id.alfiansyah.bingoal.data`: `Api` (Ktor, implements `Backend`), `Storage` (Okio, implements `SavedStore`); `Edge.kt` for the server |
 | Frameworks and drivers | `id.alfiansyah.bingoal.ui`: the Compose screens, and `App.kt`, which wires the adapters in; CameraX, ML Kit, UIKit, `MainActivity`, the SwiftUI host, the Edge Function and Postgres |
 
-- **Shared code.** About 89% of the app's code is common Kotlin: 2,657 lines in `commonMain` against 336 lines of Android, iOS and Swift code (not counting blank lines, comments, imports and package lines).
+- **Shared code.** About 89% of the app's code is common Kotlin: 2,664 lines in `commonMain` against 336 lines of Android, iOS and Swift code (not counting blank lines, comments, imports and package lines).
 - **One set of rules on every side.** The Supabase Edge Function (TypeScript on Deno) owns HTTP and the database. It judges results with `core` compiled to JavaScript, so the server applies exactly the rules the phones do.
 - **Photo matching.**
   - ML Kit finds up to five objects in a photo. The box around each object, and the centre square of the photo, are reduced to a 32×32 fingerprint of edge directions and colours.
@@ -107,6 +107,7 @@ The code follows Clean Architecture: source dependencies point inward only, and 
   - The server checks the submitted fingerprint against the stored target again.
 - **Booth QR tokens.** Tokens are signed with HMAC-SHA256 using the booth's secret, which only the booth's phone and the server know. A player's phone checks the expiry offline; the server checks the signature and accepts each token once.
 - **Player QR tokens.** The same token under another prefix, signed with a secret the player's phone makes and sends once when it joins. Joining again never replaces it. The scanning phone checks the expiry; the server checks each signature and that the players are different.
+- **Server time.** QR expiry is stamped and checked in server time. Each phone takes its clock offset from the `Date` header of the server's answers and saves it, so a phone whose clock is minutes off, even a booth phone that restarts offline, still shows and accepts valid QRs.
 - **Offline first.** Rooms, missions and results are saved on the phone. An outbox holds what the server hasn't judged yet.
 
 | Area | Android | iOS |
